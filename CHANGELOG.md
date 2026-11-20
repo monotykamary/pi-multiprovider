@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.12.3
+
+- Support Pi 1.6’s read-only render output in the provider settings menus.
+
 ## 0.12.2
 
 - Load the login, pool-manager and virtual-provider editor UI when `/multilogin` or `/vprovider` first runs instead of at startup. Restored virtual and pooled models are still registered before readiness.
