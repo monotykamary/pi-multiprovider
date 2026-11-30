@@ -14,6 +14,7 @@ import { beforeAll, describe, expect, it, vi } from 'vitest'
 import {
   LoginDialogHostComponent,
   loginCredential,
+  selectLogin,
   showLoginDialog,
 } from '../src/multilogin.ts'
 
@@ -237,5 +238,62 @@ describe('/multilogin provider auth', () => {
 
     const result = await dialogPromise
     expect(result).toBeUndefined()
+  })
+
+  it('selectLogin maps configured and unresolved stored provider auth into Pi 1.7 AuthSelectorStatus', async () => {
+    const providerA = createProvider<'test-api'>({
+      id: 'alpha',
+      name: 'Alpha Provider',
+      auth: { apiKey: { name: 'Alpha key', async resolve() { return undefined } } },
+      models: [{ ...model, provider: 'alpha' }],
+      api: { stream() { throw new Error('not used') }, streamSimple() { throw new Error('not used') } },
+    })
+    const providerB = createProvider<'test-api'>({
+      id: 'beta',
+      name: 'Beta Provider',
+      auth: { apiKey: { name: 'Beta key', async resolve() { return undefined } } },
+      models: [{ ...model, provider: 'beta' }],
+      api: { stream() { throw new Error('not used') }, streamSimple() { throw new Error('not used') } },
+    })
+    const providerC = createProvider<'test-api'>({
+      id: 'gamma',
+      name: 'Gamma Provider',
+      auth: { apiKey: { name: 'Gamma key', async resolve() { return undefined } } },
+      models: [{ ...model, provider: 'gamma' }],
+      api: { stream() { throw new Error('not used') }, streamSimple() { throw new Error('not used') } },
+    })
+    const renderedLines: string[] = []
+    const mockTui = { requestRender() {} } as unknown as TUI
+    const mockCtx = {
+      modelRegistry: {
+        runtime: {
+          getProviders: () => [providerA, providerB, providerC],
+          getProviderAuthStatus: (id: string) => {
+            if (id === 'alpha') return { configured: true, source: 'ALPHA_API_KEY' }
+            if (id === 'beta') return { configured: false, source: 'stored' }
+            return { configured: false }
+          },
+          isUsingOAuth: () => false,
+        },
+      },
+      ui: {
+        notify: vi.fn(),
+        custom: vi.fn(async (factory) => new Promise((resolve) => {
+          const component = factory(mockTui, {} as any, {} as any, resolve)
+          renderedLines.push(...component.render(120))
+          resolve(undefined)
+        })),
+      },
+    } as unknown as ExtensionContext
+
+    const selection = await selectLogin(mockCtx, [providerA, providerB, providerC])
+    expect(selection).toBeUndefined()
+    const output = renderedLines.join('\n')
+    expect(output).toContain('Alpha Provider')
+    expect(output).toContain('env: ALPHA_API_KEY')
+    expect(output).toContain('Beta Provider')
+    expect(output).toContain('stored key did not resolve')
+    expect(output).toContain('Gamma Provider')
+    expect(output).toContain('not configured')
   })
 })

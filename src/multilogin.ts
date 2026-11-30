@@ -22,12 +22,16 @@ export interface LoginSelection {
   authType: AuthType
 }
 
+type SelectorStatus =
+  | { kind: 'configured'; type: AuthType; source?: string }
+  | { kind: 'unresolved' }
+
 interface SelectorOption {
   id: string
   name: string
   authType: AuthType
   method: NonNullable<Provider<Api>['auth']['apiKey']> | NonNullable<Provider<Api>['auth']['oauth']>
-  status?: { type: AuthType; source?: string }
+  status?: SelectorStatus
 }
 
 export interface LoginDialogSuccess {
@@ -46,7 +50,7 @@ function errorFrom(value: unknown): Error {
 
 function loginOptions(
   providers: readonly Provider<Api>[],
-  statusFor: (providerId: string) => { type: AuthType; source?: string } | undefined,
+  statusFor: (providerId: string) => SelectorStatus | undefined,
 ): SelectorOption[] {
   const options: SelectorOption[] = []
   for (const provider of providers) {
@@ -79,12 +83,16 @@ export async function selectLogin(
   const scoped = normalized === undefined || normalized === ''
     ? all
     : all.filter(provider => provider.id.toLowerCase() === normalized || provider.name.toLowerCase() === normalized)
-  const statusFor = (providerId: string): { type: AuthType; source?: string } | undefined => {
+  const statusFor = (providerId: string): SelectorStatus | undefined => {
     if (runtime === undefined) return undefined
     const status = runtime.getProviderAuthStatus(providerId)
-    if (status === undefined || !status.configured) return undefined
+    if (status === undefined) return undefined
+    if (!status.configured) {
+      return status.source === 'stored' ? { kind: 'unresolved' } : undefined
+    }
     const source = status.label ?? status.source
     return {
+      kind: 'configured',
       type: runtime.isUsingOAuth(providerId) ? 'oauth' : 'api_key',
       ...(source === undefined ? {} : { source }),
     }

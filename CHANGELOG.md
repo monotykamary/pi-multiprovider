@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.12.4
+
+- Support Pi 1.7’s `AuthSelectorStatus` shape in `/multilogin`, including showing unresolved stored credentials (`stored key did not resolve`).
+
 ## 0.12.3
 
 - Support Pi 1.6’s read-only render output in the provider settings menus.
